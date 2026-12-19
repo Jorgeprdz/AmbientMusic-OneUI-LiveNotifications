@@ -61,7 +61,25 @@ No root access is required for the One UI Live Update integration itself.
 
 The Now Bar path depends on Android notification capabilities. Keep app notifications enabled and allow notification permission on Android versions that request it.
 
-On supported Android versions, the app requests promoted ongoing behavior only after capability checks pass. Samsung SystemUI then decides whether the Live Update is displayed in Now Bar.
+The app always requests promoted ongoing behavior when a notification can be posted. Android's `NotificationManagerService` makes the final promotion decision (per-app promotion preference, notification characteristics and channel importance), and Samsung SystemUI then decides whether the Live Update is displayed in Now Bar.
+
+## Troubleshooting the Now Bar
+
+If recognition succeeds but the song never appears in the Now Bar, work through this list. Major One UI updates frequently reset these settings.
+
+1. **Per-app promotion preference (Android 16+).** The app posts a one-time "Now Bar is turned off for this app" notification when Android reports promotion is disabled. Tap it, or open Android Settings → Apps → Ambient Music for One UI → Notifications, and enable promoted notifications for the app.
+2. **One UI per-app Now Bar toggle.** Open Settings → Lock screen and AOD → Now bar and make sure Ambient Music for One UI is enabled in the app list.
+3. **Lock screen notifications.** Settings → Notifications → Lock screen notifications must be on with content visible.
+4. **Battery restrictions.** Remove the app from Samsung's deep sleeping apps (Settings → Device care → Battery → Background usage limits) so recognitions can be published while the screen is off.
+5. **Good Lock.** LockStar layouts can hide the Now Bar; test with LockStar disabled.
+
+The in-app debug build additionally ships a Live Update probe (`Now Playing surface probe`) that reports every platform gate, including whether Android assigned `FLAG_PROMOTED_ONGOING` to the posted notification.
+
+## On Demand recognition on Samsung
+
+On firmware that does not point `config_defaultMusicRecognitionService` at the Google App (for example Samsung One UI), On Demand previously required root. The Shizuku shell holds `MANAGE_MUSIC_RECOGNITION` and `CAPTURE_AUDIO_HOTWORD` on Android 12+, so the app can now connect to the Google App's recognition service directly, without root and without the upstream Magisk overlay module.
+
+Requirements stay the same as upstream: Android 12+, ARMv8, Shizuku running, and a Google Search App build containing the `sound_search_fingerprinter_split` dynamic feature.
 
 ## Clean migration with ADB
 

@@ -100,9 +100,11 @@ On Demand - the recognition method that runs online - requires a device that fit
 
 - It must be running Android 12 or above
 - It must have an ARM v8 CPU (ARM v7 is not compatible)
-- It must have the Google Search App's Music Recognition Service set as the system recognition
-service (this is done in the system - no apps can override it)
-- It must have the `.29`, bundle build of the Google Search App installed
+- It must have Shizuku running (root is not required on Android 12+: Ambient Music Mod connects
+directly to the Google App's recognition service using the shell's privileges). On devices where
+the firmware already points the system recognition service at the Google App (for example
+Pixels), Shizuku is not required
+- It must have the `.sa`, bundle build of the Google Search App installed
 
 For more information on setting up your device to use On Demand, 
 [see here](https://github.com/KieronQuinn/AmbientMusicMod/wiki/Enabling-On-Demand)

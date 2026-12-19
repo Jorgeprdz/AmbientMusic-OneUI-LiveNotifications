@@ -2,6 +2,21 @@
 
 All notable derivative-specific changes are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- Now Bar rendering on One UI 9 / Android 17: the Live Update notification no longer requests a colorized notification, because `Notification.hasPromotableCharacteristics()` requires `!isColorizedRequested()`; the previous `.setColorized(true)` caused Samsung's framework to reject promotion so the Now Bar silently ignored the notification. Promotion is now requested whenever a notification can be posted instead of being vetoed by a false client-side capability check.
+- Foreground service notification uses a new channel ID so an existing user-blocked channel cannot keep the service notification hidden forever.
+- MonetCompat color-change listeners are registered and removed on a deferred main-looper message, avoiding `ConcurrentModificationException` crashes when a switch detaches during a color update.
+- Pixel Ambient Music's Android 17 crash in `AmbientMusicDetector$Service.onCreate` is avoided by patching `classes2.dex` so the internal `OBSERVE_SENSOR_PRIVACY` lookup returns `null` (the same fallback ASI already uses when the ungrantable permission is absent). The paired-release workflow patches and verifies the DEX before signing.
+- One-time "Now Bar is turned off for this app" recovery notification with a deep link to Android's per-app promotion settings when the platform reports promotion is disabled (commonly reset by One UI major updates).
+- On Demand recognition on devices whose firmware does not set the music recognition service config (for example Samsung One UI) no longer requires root: the Shizuku shell connects directly to the Google App's recognition service using its `MANAGE_MUSIC_RECOGNITION` and `CAPTURE_AUDIO_HOTWORD` privileges, and microphone attribution is best-effort for shell so the capture is not aborted.
+
+### Changed
+
+- In-app FAQ and `docs/INSTALLATION.md` updated for root-free On Demand and Now Bar troubleshooting on One UI 9.
+
 ## [v0.1.1] - 2026-10-01
 
 ### Fixed
