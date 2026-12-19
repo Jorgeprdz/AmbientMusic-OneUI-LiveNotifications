@@ -183,6 +183,10 @@ class ShellProxyService: Service() {
             throw SecurityException("Not exposed to external access")
         }
 
+        override fun setOneUiNowBarAllAppsEnabled(enabled: Boolean) {
+            throw SecurityException("Not exposed to external access")
+        }
+
     }
 
 }

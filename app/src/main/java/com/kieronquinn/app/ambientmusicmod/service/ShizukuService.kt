@@ -282,9 +282,11 @@ class ShizukuService: IShellProxy.Stub() {
         token: IBinder?
     ) {
         if(context.isOnDemandConfigValueSet()) {
+            //Firmware points at the Google App's recognition service: use the system manager
             beginStreamingSearchViaSystem(request, callback)
         }else{
-            //Assume root is available as UI checks, if not a genuine service error will be shown
+            //Assume root is available as UI checks; shell (uid 2000) cannot bind to
+            //SoundSearchService because it requires BIND_MUSIC_RECOGNITION_SERVICE.
             beginStreamingSearchViaRoot(request, callback, thread, token)
         }
     }
@@ -463,6 +465,11 @@ class ShizukuService: IShellProxy.Stub() {
             }
             runCommand(command)
         }
+    }
+
+    override fun setOneUiNowBarAllAppsEnabled(enabled: Boolean) {
+        val value = if (enabled) 1 else 0
+        runCommand("settings put secure enable_notification_nowbar_test $value")
     }
 
     private fun grantRestrictedSettings() {

@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -28,6 +30,8 @@ class AndroidLiveUpdateNowPlayingSurfacePublisher(
     companion object {
         const val CHANNEL_ID = "now_playing_surface_v1"
         const val NOTIFICATION_ID = 0x4E50
+        private const val CHANNEL_ID_PROMOTION_HELP = "now_playing_surface_promotion_help_v1"
+        private const val NOTIFICATION_ID_PROMOTION_HELP = 0x4E51
         private const val SURFACE_APP_NAME = "Ambient Music for One UI"
     }
 
@@ -35,6 +39,12 @@ class AndroidLiveUpdateNowPlayingSurfacePublisher(
     private val notificationManager =
         this.context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val notificationManagerCompat = NotificationManagerCompat.from(this.context)
+
+    /**
+     * True while the one-time "promotion disabled" recovery notification is posted. The flag
+     * resets automatically once the platform reports the app can be promoted again.
+     */
+    private var promotionHelperActive = false
 
     fun ensureChannel() {
         if (notificationManager.getNotificationChannel(CHANNEL_ID) != null) return
@@ -45,6 +55,24 @@ class AndroidLiveUpdateNowPlayingSurfacePublisher(
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Recognised music from $SURFACE_APP_NAME"
+                setSound(null, null)
+                enableVibration(false)
+                enableLights(false)
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+        )
+    }
+
+    private fun ensurePromotionHelpChannel() {
+        if (notificationManager.getNotificationChannel(CHANNEL_ID_PROMOTION_HELP) != null) return
+        notificationManager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID_PROMOTION_HELP,
+                "Now Bar setup",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Guidance when the Now Bar cannot show Now Playing updates"
                 setSound(null, null)
                 enableVibration(false)
                 enableLights(false)
@@ -76,7 +104,7 @@ class AndroidLiveUpdateNowPlayingSurfacePublisher(
             buildHistoryIntent(),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        return NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_fab_recognise)
             .setContentTitle(event.title)
             .setContentText(event.artist)
@@ -98,26 +126,106 @@ class AndroidLiveUpdateNowPlayingSurfacePublisher(
             )
             .setTimeoutAfter(event.boundedTimeoutMillis())
             .setRequestPromotedOngoing(requestPromotion)
-            .build()
+        if (OneUiNowBarSupport.shouldAttachAutomationExtra(
+                isSamsung = OneUiNowBarSupport.isSamsungDevice(),
+                globalFlagEnabled = OneUiNowBarSupport.isGlobalLiveNotificationsEnabled(context),
+                requestPromotion = requestPromotion
+            )
+        ) {
+            builder.addExtras(
+                Bundle().apply {
+                    putBoolean(OneUiNowBarSupport.EXTRA_AUTOMATION, true)
+                }
+            )
+        }
+        return builder.build()
     }
 
     override fun publish(event: NowPlayingSurfaceEvent) {
         ensureChannel()
         val promotionCandidate = buildCandidateNotification(event, requestPromotion = true)
         val capabilities = readCapabilities(promotionCandidate)
-        val requestPromotion = policy.shouldRequestPromotion(capabilities)
         if (!capabilities.postNotificationsGranted ||
             !capabilities.notificationsEnabled ||
             capabilities.channelBlocked
         ) return
+        val requestPromotion = policy.shouldRequestPromotion(capabilities)
         notificationManagerCompat.notify(
             NOTIFICATION_ID,
             buildCandidateNotification(event, requestPromotion)
         )
+        maybeShowPromotionRecovery(capabilities)
     }
 
     override fun clear() {
         notificationManagerCompat.cancel(NOTIFICATION_ID)
+        dismissPromotionRecovery()
+    }
+
+    /**
+     * If the platform reports this app cannot be promoted (a per-app preference on Android 16+,
+     * frequently reset by One UI major updates), the Live Update will silently never reach the
+     * Now Bar. Post a one-time recovery notification that opens the public promotion settings
+     * screen so the user can re-enable it.
+     */
+    private fun maybeShowPromotionRecovery(capabilities: NowPlayingSurfaceCapabilities) {
+        if (Build.VERSION.SDK_INT < 36) return
+        if (capabilities.canPostPromotedNotifications) {
+            dismissPromotionRecovery()
+            return
+        }
+        if (promotionHelperActive) return
+        val settingsIntent = promotionSettingsIntent() ?: return
+        promotionHelperActive = true
+        ensurePromotionHelpChannel()
+        notificationManagerCompat.notify(
+            NOTIFICATION_ID_PROMOTION_HELP,
+            NotificationCompat.Builder(context, CHANNEL_ID_PROMOTION_HELP)
+                .setSmallIcon(R.drawable.ic_fab_recognise)
+                .setContentTitle(context.getString(R.string.now_bar_promotion_disabled_title))
+                .setContentText(context.getString(R.string.now_bar_promotion_disabled_content))
+                .setStyle(
+                    NotificationCompat.BigTextStyle().bigText(
+                        context.getString(R.string.now_bar_promotion_disabled_content)
+                    )
+                )
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        context,
+                        NOTIFICATION_ID_PROMOTION_HELP,
+                        settingsIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
+                .setCategory(Notification.CATEGORY_STATUS)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setSilent(true)
+                .setAutoCancel(true)
+                .build()
+        )
+    }
+
+    private fun dismissPromotionRecovery() {
+        if (!promotionHelperActive) return
+        promotionHelperActive = false
+        notificationManagerCompat.cancel(NOTIFICATION_ID_PROMOTION_HELP)
+    }
+
+    private fun promotionSettingsIntent(): Intent? {
+        val promotion = Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).apply {
+            `package` = context.packageName
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        }
+        if (Build.VERSION.SDK_INT >= 36 && promotion.resolveActivity(context.packageManager) != null) {
+            return promotion.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val fallback = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            `package` = context.packageName
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        }
+        return if (fallback.resolveActivity(context.packageManager) != null) {
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else null
     }
 
     private fun readCapabilities(candidate: Notification): NowPlayingSurfaceCapabilities {

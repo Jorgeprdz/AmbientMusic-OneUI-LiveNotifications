@@ -31,7 +31,9 @@ enum class NotificationChannel(
     val descRes: Int
 ) {
     FOREGROUND_SERVICE (
-        "foreground_service",
+        // v2 so users who blocked the original channel (a permanent channel setting on
+        // Android) receive a fresh, enabled foreground-service channel after upgrading.
+        "foreground_service_v2",
         NotificationManager.IMPORTANCE_LOW,
         R.string.notification_channel_service_foreground_title,
         R.string.notification_channel_service_foreground_subtitle

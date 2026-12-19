@@ -159,19 +159,25 @@ jobs:
 
           mkdir -p "$PATCH_DIR"
           unzip -p "$OFFICIAL" AndroidManifest.xml > "$PATCH_DIR/AndroidManifest.xml"
+          unzip -p "$OFFICIAL" classes2.dex > "$PATCH_DIR/classes2.dex"
 
           python3 scripts/patch_pam_manifest.py "$PATCH_DIR/AndroidManifest.xml"
           python3 scripts/patch_pam_manifest.py --verify "$PATCH_DIR/AndroidManifest.xml"
+          python3 scripts/patch_pam_dex.py "$PATCH_DIR/classes2.dex"
+          python3 scripts/patch_pam_dex.py --verify "$PATCH_DIR/classes2.dex"
 
           cp "$OFFICIAL" "$PATCHED"
           (
             cd "$PATCH_DIR"
-            zip -q -0 "$PATCHED" AndroidManifest.xml
+            zip -q -0 "$PATCHED" AndroidManifest.xml classes2.dex
           )
 
           test "$(unzip -Z1 "$PATCHED" | grep -cx 'AndroidManifest.xml')" -eq 1
+          test "$(unzip -Z1 "$PATCHED" | grep -cx 'classes2.dex')" -eq 1
           unzip -p "$PATCHED" AndroidManifest.xml > "$RUNNER_TEMP/pam-manifest-patched.bin"
           python3 scripts/patch_pam_manifest.py --verify "$RUNNER_TEMP/pam-manifest-patched.bin"
+          unzip -p "$PATCHED" classes2.dex > "$RUNNER_TEMP/pam-classes2-patched.dex"
+          python3 scripts/patch_pam_dex.py --verify "$RUNNER_TEMP/pam-classes2-patched.dex"
 
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt2" dump xmltree \
             --file AndroidManifest.xml "$PATCHED" \
@@ -214,6 +220,9 @@ jobs:
           unzip -p pair/PixelAmbientMusic-1.3.5-paired.apk AndroidManifest.xml \
             > "$RUNNER_TEMP/pam-manifest-signed.bin"
           python3 scripts/patch_pam_manifest.py --verify "$RUNNER_TEMP/pam-manifest-signed.bin"
+          unzip -p pair/PixelAmbientMusic-1.3.5-paired.apk classes2.dex \
+            > "$RUNNER_TEMP/pam-classes2-signed.dex"
+          python3 scripts/patch_pam_dex.py --verify "$RUNNER_TEMP/pam-classes2-signed.dex"
 
           "$AAPT2" dump xmltree \
             --file AndroidManifest.xml pair/PixelAmbientMusic-1.3.5-paired.apk \

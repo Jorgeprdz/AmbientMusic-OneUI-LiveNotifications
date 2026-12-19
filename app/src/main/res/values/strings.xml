@@ -1,6 +1,9 @@
 <resources>
     <string name="app_name">Ambient Music Mod</string>
 
+    <string name="now_bar_promotion_disabled_title">Now Bar is turned off for this app</string>
+    <string name="now_bar_promotion_disabled_content">Allow promoted notifications for Ambient Music to see recognised songs in the Now Bar. On One UI, also check Settings → Lock screen and AOD → Now bar. Tap to open the settings.</string>
+
     <string name="permission_label">Access Ambient Music Mod</string>
 
     <string name="loading">Loading…</string>
