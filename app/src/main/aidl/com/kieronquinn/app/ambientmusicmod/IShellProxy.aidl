@@ -54,6 +54,9 @@ interface IShellProxy {
     //Expedites a list of job IDs to run now, forcibly ignoring constraints if specified
     oneway void expediteJobs(in int[] jobs, boolean force) = 22;
 
+    //Enables or disables One UI's global "enable_notification_nowbar_test" secure setting
+    oneway void setOneUiNowBarAllAppsEnabled(boolean enabled) = 23;
+
     void destroy() = 16777114;
 
 }

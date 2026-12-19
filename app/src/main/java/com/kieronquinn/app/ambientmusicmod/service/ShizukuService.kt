@@ -282,9 +282,13 @@ class ShizukuService: IShellProxy.Stub() {
         token: IBinder?
     ) {
         if(context.isOnDemandConfigValueSet()) {
+            //Firmware points at the Google App's recognition service: use the system manager
             beginStreamingSearchViaSystem(request, callback)
         }else{
-            //Assume root is available as UI checks, if not a genuine service error will be shown
+            //Firmware (e.g. Samsung One UI) does not set the recognition service config: connect
+            //to the Google App's service directly. This works as root, and as the Shizuku shell
+            //on Android 12+ (shell holds MANAGE_MUSIC_RECOGNITION and CAPTURE_AUDIO_HOTWORD).
+            //If a genuine service error occurs, it is surfaced to the UI.
             beginStreamingSearchViaRoot(request, callback, thread, token)
         }
     }
@@ -463,6 +467,11 @@ class ShizukuService: IShellProxy.Stub() {
             }
             runCommand(command)
         }
+    }
+
+    override fun setOneUiNowBarAllAppsEnabled(enabled: Boolean) {
+        val value = if (enabled) 1 else 0
+        runCommand("settings put secure enable_notification_nowbar_test $value")
     }
 
     private fun grantRestrictedSettings() {

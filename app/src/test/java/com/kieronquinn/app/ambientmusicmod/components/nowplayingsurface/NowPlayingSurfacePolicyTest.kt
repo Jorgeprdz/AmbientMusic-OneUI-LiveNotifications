@@ -23,20 +23,34 @@ class NowPlayingSurfacePolicyTest {
     }
 
     @Test
-    fun experimentalPromotedRequestsPromotionOnlyWhenFullyEligible() {
+    fun experimentalPromotedRequestsPromotionWhenPostable() {
         assertTrue(
             NowPlayingSurfacePolicy.EXPERIMENTAL_PROMOTED.shouldRequestPromotion(eligible)
         )
 
         assertFalse(
             NowPlayingSurfacePolicy.EXPERIMENTAL_PROMOTED.shouldRequestPromotion(
+                eligible.copy(channelBlocked = true)
+            )
+        )
+    }
+
+    /**
+     * The platform owns the final promotion decision (per-app preference +
+     * hasPromotableCharacteristics), so a false client-side capability must not veto the
+     * request: doing so silently removed Now Bar rendering on One UI 9 where the per-app
+     * promotion preference is frequently reset by OS updates.
+     */
+    @Test
+    fun experimentalPromotedStillRequestsPromotionWhenPlatformCapabilitiesAreFalse() {
+        assertTrue(
+            NowPlayingSurfacePolicy.EXPERIMENTAL_PROMOTED.shouldRequestPromotion(
                 eligible.copy(canPostPromotedNotifications = false)
             )
         )
-
-        assertFalse(
+        assertTrue(
             NowPlayingSurfacePolicy.EXPERIMENTAL_PROMOTED.shouldRequestPromotion(
-                eligible.copy(channelBlocked = true)
+                eligible.copy(hasPromotableCharacteristics = false)
             )
         )
     }
@@ -51,15 +65,10 @@ class NowPlayingSurfacePolicyTest {
     }
 
     @Test
-    fun experimentalPromotedRequiresEnabledNotificationsAndPromotableCharacteristics() {
+    fun experimentalPromotedRequiresEnabledNotifications() {
         assertFalse(
             NowPlayingSurfacePolicy.EXPERIMENTAL_PROMOTED.shouldRequestPromotion(
                 eligible.copy(notificationsEnabled = false)
-            )
-        )
-        assertFalse(
-            NowPlayingSurfacePolicy.EXPERIMENTAL_PROMOTED.shouldRequestPromotion(
-                eligible.copy(hasPromotableCharacteristics = false)
             )
         )
     }
@@ -86,5 +95,48 @@ class NowPlayingSurfacePolicyTest {
                 timeoutMillis = Long.MAX_VALUE
             ).boundedTimeoutMillis()
         )
+    }
+
+    @Test
+    fun oneUiAutomationExtraIsDefaultOnSamsungWhenGlobalFlagIsOff() {
+        assertTrue(
+            OneUiNowBarSupport.shouldAttachAutomationExtra(
+                isSamsung = true,
+                globalFlagEnabled = false,
+                requestPromotion = true
+            )
+        )
+    }
+
+    @Test
+    fun oneUiAutomationExtraIsOmittedWhenGlobalFlagEnabledOrNotSamsungOrNotPromoted() {
+        assertFalse(
+            OneUiNowBarSupport.shouldAttachAutomationExtra(
+                isSamsung = true,
+                globalFlagEnabled = true,
+                requestPromotion = true
+            )
+        )
+        assertFalse(
+            OneUiNowBarSupport.shouldAttachAutomationExtra(
+                isSamsung = false,
+                globalFlagEnabled = false,
+                requestPromotion = true
+            )
+        )
+        assertFalse(
+            OneUiNowBarSupport.shouldAttachAutomationExtra(
+                isSamsung = true,
+                globalFlagEnabled = false,
+                requestPromotion = false
+            )
+        )
+    }
+
+    @Test
+    fun oneUiSamsungDetectionIsCaseInsensitive() {
+        assertTrue(OneUiNowBarSupport.isSamsungDevice("samsung"))
+        assertTrue(OneUiNowBarSupport.isSamsungDevice("Samsung"))
+        assertFalse(OneUiNowBarSupport.isSamsungDevice("Google"))
     }
 }
