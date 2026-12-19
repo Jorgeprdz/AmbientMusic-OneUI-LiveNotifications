@@ -207,20 +207,34 @@ class RootMusicRecognitionManager(private val context: Context, userId: Int) {
     /**
      * Tracks that the RECORD_AUDIO operation started (attributes it to the service receiving the
      * audio).
+     *
+     * Attribution is best-effort when running as the Shizuku shell: shell does not hold
+     * MANAGE_APP_OPS_MODES, so the proxy op may be ignored, but the capture itself remains
+     * authorised by shell's CAPTURE_AUDIO_HOTWORD permission. When running as root the strict
+     * behaviour is kept, as a failure there indicates a real problem.
      */
     private fun startRecordAudioOp(serviceInfo: ServiceInfo, attributionTag: String?) {
-        val status: Int = appOpsManager.startProxyOp(
-            AppOpsManager.permissionToOp(Manifest.permission.RECORD_AUDIO)!!,
-            serviceInfo.applicationInfo.uid,
-            serviceInfo.packageName,
-            attributionTag,
-            attributionMessage
-        )
-        // The above should already throw a SecurityException. This is just a fallback.
+        val isRoot = Process.myUid() == Process.ROOT_UID
+        val status: Int = try {
+            appOpsManager.startProxyOp(
+                AppOpsManager.permissionToOp(Manifest.permission.RECORD_AUDIO)!!,
+                serviceInfo.applicationInfo.uid,
+                serviceInfo.packageName,
+                attributionTag,
+                attributionMessage
+            )
+        } catch (e: SecurityException) {
+            if (isRoot) throw e
+            Log_e("RECORD_AUDIO proxy op not permitted for shell, continuing without attribution")
+            AppOpsManager.MODE_ALLOWED
+        }
         if (status != AppOpsManager.MODE_ALLOWED) {
-            throw SecurityException(String.format(
-                "Failed to obtain RECORD_AUDIO permission (status: %d) for "
-                        + "receiving service: %s", status, serviceInfo.name))
+            if (isRoot) {
+                throw SecurityException(String.format(
+                    "Failed to obtain RECORD_AUDIO permission (status: %d) for "
+                            + "receiving service: %s", status, serviceInfo.name))
+            }
+            Log_e("RECORD_AUDIO proxy op ignored (status: $status), continuing without attribution")
         }
         Log_i(String.format(
                 "Starting audio streaming. Attributing to %s (%d) with tag '%s'",
