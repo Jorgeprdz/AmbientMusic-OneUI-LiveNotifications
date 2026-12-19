@@ -11,11 +11,12 @@ All notable derivative-specific changes are documented here.
 - MonetCompat color-change listeners are registered and removed on a deferred main-looper message, avoiding `ConcurrentModificationException` crashes when a switch detaches during a color update.
 - Pixel Ambient Music's Android 17 crash in `AmbientMusicDetector$Service.onCreate` is avoided by patching `classes2.dex` so the internal `OBSERVE_SENSOR_PRIVACY` lookup returns `null` (the same fallback ASI already uses when the ungrantable permission is absent). The paired-release workflow patches and verifies the DEX before signing.
 - One-time "Now Bar is turned off for this app" recovery notification with a deep link to Android's per-app promotion settings when the platform reports promotion is disabled (commonly reset by One UI major updates).
-- On Demand recognition on devices whose firmware does not set the music recognition service config (for example Samsung One UI) no longer requires root: the Shizuku shell connects directly to the Google App's recognition service using its `MANAGE_MUSIC_RECOGNITION` and `CAPTURE_AUDIO_HOTWORD` privileges, and microphone attribution is best-effort for shell so the capture is not aborted.
+- Android 14+ crash in `bindServiceInstanceCompat`: invokes the `long` flags overload of `IActivityManager.bindServiceInstance` via reflection with fallback to the legacy `int` overloads on Android 13 and older.
+- Little-endian PCM conversion and symmetric `Short.MIN_VALUE..Short.MAX_VALUE` gain clamping in `Extensions+Audio.kt`.
 
 ### Changed
 
-- In-app FAQ and `docs/INSTALLATION.md` updated for root-free On Demand and Now Bar troubleshooting on One UI 9.
+- In-app FAQ and `docs/INSTALLATION.md` updated for `.sa` Google App bundles and Now Bar troubleshooting on One UI 9.
 
 ## [v0.1.1] - 2026-10-01
 

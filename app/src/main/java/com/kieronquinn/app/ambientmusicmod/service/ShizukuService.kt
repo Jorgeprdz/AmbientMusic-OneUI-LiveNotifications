@@ -285,10 +285,8 @@ class ShizukuService: IShellProxy.Stub() {
             //Firmware points at the Google App's recognition service: use the system manager
             beginStreamingSearchViaSystem(request, callback)
         }else{
-            //Firmware (e.g. Samsung One UI) does not set the recognition service config: connect
-            //to the Google App's service directly. This works as root, and as the Shizuku shell
-            //on Android 12+ (shell holds MANAGE_MUSIC_RECOGNITION and CAPTURE_AUDIO_HOTWORD).
-            //If a genuine service error occurs, it is surfaced to the UI.
+            //Assume root is available as UI checks; shell (uid 2000) cannot bind to
+            //SoundSearchService because it requires BIND_MUSIC_RECOGNITION_SERVICE.
             beginStreamingSearchViaRoot(request, callback, thread, token)
         }
     }

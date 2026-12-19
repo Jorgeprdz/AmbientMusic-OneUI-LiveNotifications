@@ -24,6 +24,7 @@ import com.kieronquinn.app.ambientmusicmod.utils.extensions.contentResolverAsTFl
 import com.kieronquinn.app.ambientmusicmod.utils.extensions.getNetworkCapabilities
 import com.kieronquinn.app.ambientmusicmod.utils.extensions.getSplits
 import com.kieronquinn.app.ambientmusicmod.utils.extensions.isArmv7
+import com.kieronquinn.app.ambientmusicmod.utils.extensions.isOnDemandConfigValueSet
 import com.kieronquinn.app.ambientmusicmod.utils.extensions.isPermissionGranted
 import com.kieronquinn.app.ambientmusicmod.utils.extensions.isX86_64
 import com.kieronquinn.app.ambientmusicmod.utils.extensions.map
@@ -133,6 +134,8 @@ class RemoteSettingsRepositoryImpl(
 
     private val latestRecognition = recognitionRepository.getLatestRecognition()
 
+    private val isOnDemandConfigValueSet = context.isOnDemandConfigValueSet()
+
     private val hasSeenSetup = settingsRepository.hasSeenSetup
 
     override val permissionsGranted = flow {
@@ -235,11 +238,9 @@ class RemoteSettingsRepositoryImpl(
         if(Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return GoogleAppState.UNSUPPORTED
         //Requires ARMv8
         if(isArmv7 || isX86_64) return GoogleAppState.UNSUPPORTED
-        //Upstream requires the firmware config_defaultMusicRecognitionService to point to the
-        // Google App (or root to bypass it). On OEM firmware such as Samsung One UI the config
-        // is never set, which made On Demand root-only. The Shizuku shell holds
-        // MANAGE_MUSIC_RECOGNITION and CAPTURE_AUDIO_HOTWORD on Android 12+, so the service can
-        // connect to the Google App's recognition service directly without the overlay or root.
+        //Requires the config value to point to it
+        val isRoot = shizukuServiceRepository.runWithService { it.isRoot }.unwrap() ?: false
+        if(!isOnDemandConfigValueSet && !isRoot) return GoogleAppState.NEEDS_OVERLAY
         val splits = packageManager.getSplits(PACKAGE_NAME_GSB)
         //The QSB app needs Sound Search to be installed, this has to be done manually
         if(!splits.contains("sound_search_fingerprinter_split")) return GoogleAppState.NEEDS_SPLIT

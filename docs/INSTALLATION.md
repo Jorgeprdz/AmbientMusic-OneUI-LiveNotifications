@@ -77,9 +77,9 @@ The in-app debug build additionally ships a Live Update probe (`Now Playing surf
 
 ## On Demand recognition on Samsung
 
-On firmware that does not point `config_defaultMusicRecognitionService` at the Google App (for example Samsung One UI), On Demand previously required root. The Shizuku shell holds `MANAGE_MUSIC_RECOGNITION` and `CAPTURE_AUDIO_HOTWORD` on Android 12+, so the app can now connect to the Google App's recognition service directly, without root and without the upstream Magisk overlay module.
+On firmware that does not point `config_defaultMusicRecognitionService` at the Google App (for example Samsung One UI), On Demand **requires root or a Magisk overlay**. Shizuku running as shell (`uid=2000`) cannot bind directly to `SoundSearchService` because it requires `android.permission.BIND_MUSIC_RECOGNITION_SERVICE`.
 
-Requirements stay the same as upstream: Android 12+, ARMv8, Shizuku running, and a Google Search App build containing the `sound_search_fingerprinter_split` dynamic feature.
+Other requirements stay the same as upstream: Android 12+, ARMv8, and a `.sa` Google Search App bundle containing the `sound_search_fingerprinter_split` dynamic feature.
 
 ## Clean migration with ADB
 
