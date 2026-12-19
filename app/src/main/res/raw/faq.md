@@ -107,7 +107,7 @@ Pixels), Shizuku is not required
 - It must have the `.sa`, bundle build of the Google Search App installed
 
 For more information on setting up your device to use On Demand, 
-[see here](https://github.com/KieronQuinn/AmbientMusicMod/wiki/Enabling-On-Demand)
+[see here](https://github.com/Rayrsn/AmbientMusic-OneUI-LiveNotifications/wiki/Enabling-On-Demand)
 
 ## Can I use Ambient Music Mod on a Pixel?
 
